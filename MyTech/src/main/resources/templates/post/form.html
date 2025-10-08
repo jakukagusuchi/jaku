@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html}">
+<head>
+    <title th:text="${post.postId != null} ? 'Chỉnh sửa Bài viết' : 'Thêm Bài viết Mới'">Thêm Bài viết</title>
+    <style>
+        .loading-spinner { display: none; }
+        .loading-spinner.active { display: inline-block; }
+
+        /* ✅ STAR RATING CSS */
+        .star-rating {
+            font-size: 2.5rem;
+            cursor: pointer;
+            display: inline-flex;
+            gap: 8px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        .star-rating .star {
+            color: #ddd;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .star-rating .star:hover {
+            transform: scale(1.2) rotate(-5deg);
+        }
+        .star-rating .star.active {
+            color: #ffc107;
+            transform: scale(1.05);
+            text-shadow: 0 0 10px rgba(255, 193, 7, 0.5);
+        }
+        .star-rating .star.hover-preview {
+            color: #ffc107;
+            opacity: 0.8;
+        }
+        .rating-selector {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header" th:classappend="${post.postId != null} ? 'bg-warning' : 'bg-primary'">
+                    <h4 class="card-title text-white mb-0">
+                        <i class="fas" th:classappend="${post.postId != null} ? 'fa-edit' : 'fa-plus'"></i>
+                        <span th:text="${post.postId != null} ? 'Chỉnh sửa Bài viết' : 'Thêm Bài viết Mới'"></span>
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form th:action="@{/posts/save}" th:object="${post}" method="post" id="postForm">
+                        <input th:if="${post.postId}" type="hidden" th:field="*{postId}">
+
+                        <div class="mb-3">
+                            <label for="postName" class="form-label">Tên bài viết <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="postName" th:field="*{postName}"
+                                   required placeholder="Nhập tên bài viết">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="postContent" class="form-label">Nội dung <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="postContent" th:field="*{postContent}"
+                                      rows="6" required placeholder="Nhập nội dung bài viết"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="postImage" class="form-label">URL hình ảnh</label>
+                            <input type="url" class="form-control" id="postImage" th:field="*{postImage}"
+                                   placeholder="https://example.com/image.jpg">
+                            <div class="form-text">Nhập đường dẫn đến hình ảnh bài viết</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="postAuthor" class="form-label">Tác giả <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="postAuthor" th:field="*{postAuthor}"
+                                   required placeholder="Tên tác giả">
+                        </div>
+
+                        <!-- ✅ RATING STAR SELECTOR -->
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Đánh giá của bạn <span class="text-danger">*</span>
+                            </label>
+                            <div class="rating-selector mb-2">
+                                <!-- ✅ FIX: Lấy rating từ post khi edit -->
+                                <input type="hidden" id="ratingValue" name="rating"
+                                       th:value="${post.rating != null ? post.rating : 5}">
+                                <div class="star-rating">
+                                    <i class="fas fa-star star" data-value="1"></i>
+                                    <i class="fas fa-star star" data-value="2"></i>
+                                    <i class="fas fa-star star" data-value="3"></i>
+                                    <i class="fas fa-star star" data-value="4"></i>
+                                    <i class="fas fa-star star" data-value="5"></i>
+                                </div>
+                            </div>
+                            <div class="form-text">
+                                <span id="ratingText" class="fw-bold text-primary">Xuất sắc (5/5)</span>
+                            </div>
+                        </div>
+
+                        <!-- ✅ BRAND COMBOBOX -->
+                        <div class="mb-3">
+                            <label for="brandSelect" class="form-label">
+                                Thương hiệu <span class="text-danger">*</span>
+                            </label>
+                            <select class="form-control" id="brandSelect" required>
+                                <option value="">-- Chọn thương hiệu --</option>
+                                <option th:each="brand : ${brands}"
+                                        th:value="${brand}"
+                                        th:text="${brand}"
+                                        th:selected="${post.sanPham != null && post.sanPham.productBrand == brand}">
+                                </option>
+                            </select>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle"></i> Chọn thương hiệu trước để xem sản phẩm
+                            </div>
+                        </div>
+
+                        <!-- ✅ PRODUCT COMBOBOX (Cascading từ Brand) -->
+                        <div class="mb-3">
+                            <label for="sanPhamId" class="form-label">
+                                Sản phẩm đánh giá <span class="text-danger">*</span>
+                                <span class="loading-spinner spinner-border spinner-border-sm text-primary ms-2" id="loadingSpinner"></span>
+                            </label>
+                            <select class="form-control" id="sanPhamId" name="sanPhamId" required disabled>
+                                <option value="">-- Chọn thương hiệu trước --</option>
+                            </select>
+                            <div class="form-text" id="productHelpText">
+                                <i class="fas fa-box"></i> Sản phẩm sẽ hiển thị sau khi chọn thương hiệu
+                            </div>
+                        </div>
+
+                        <!-- Preview sản phẩm đã chọn -->
+                        <div class="mb-3" id="productPreview" style="display: none;">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-subtitle mb-2 text-muted">Sản phẩm đã chọn:</h6>
+                                    <div class="d-flex align-items-center">
+                                        <img id="previewImage" src="" class="me-3" style="width: 80px; height: 80px; object-fit: cover; border-radius: 8px;">
+                                        <div>
+                                            <h6 id="previewName" class="mb-1"></h6>
+                                            <p id="previewBrand" class="text-muted mb-1"></p>
+                                            <p id="previewPrice" class="text-primary mb-0"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a th:href="@{/posts}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Quay lại
+                            </a>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save"></i> Lưu bài viết
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const brandSelect = document.getElementById('brandSelect');
+            const productSelect = document.getElementById('sanPhamId');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const productHelpText = document.getElementById('productHelpText');
+            const productPreview = document.getElementById('productPreview');
+            const currentProductId = '[[${post.sanPham?.productId}]]';
+
+            // ✅ STAR RATING FUNCTIONALITY
+            const ratingInput = document.getElementById('ratingValue');
+            const stars = document.querySelectorAll('.star-rating .star');
+            const ratingText = document.getElementById('ratingText');
+
+            const ratingLabels = {
+                1: 'Kém (1/5)',
+                2: 'Tạm được (2/5)',
+                3: 'Bình thường (3/5)',
+                4: 'Tốt (4/5)',
+                5: 'Xuất sắc (5/5)'
+            };
+
+            function updateStars(rating) {
+                stars.forEach(star => {
+                    const value = parseInt(star.dataset.value);
+                    star.classList.toggle('active', value <= rating);
+                });
+                ratingText.textContent = ratingLabels[rating] || 'Chọn đánh giá';
+                ratingText.className = 'fw-bold ' + (rating >= 4 ? 'text-success' : rating >= 3 ? 'text-primary' : 'text-warning');
+            }
+
+            // Click to rate
+            stars.forEach(star => {
+                star.addEventListener('click', function() {
+                    const rating = parseInt(this.dataset.value);
+                    ratingInput.value = rating;
+                    updateStars(rating);
+
+                    // ✅ Visual feedback khi click
+                    this.style.transform = 'scale(1.3) rotate(15deg)';
+                    setTimeout(() => {
+                        this.style.transform = '';
+                    }, 200);
+                });
+
+                // Hover preview
+                star.addEventListener('mouseenter', function() {
+                    const rating = parseInt(this.dataset.value);
+                    stars.forEach(s => {
+                        s.classList.toggle('hover-preview', parseInt(s.dataset.value) <= rating);
+                    });
+                    // Show preview text
+                    ratingText.textContent = ratingLabels[rating];
+                });
+            });
+
+            document.querySelector('.star-rating').addEventListener('mouseleave', function() {
+                stars.forEach(s => s.classList.remove('hover-preview'));
+                // Restore current rating text
+                updateStars(parseInt(ratingInput.value) || 5);
+            });
+
+            // ✅ FIX: Initialize rating từ input value (quan trọng khi edit)
+            const initialRating = parseInt(ratingInput.value) || 5;
+            updateStars(initialRating);
+
+            console.log('Initial rating loaded:', initialRating); // Debug log
+
+            // ✅ Brand/Product cascading logic (giữ nguyên)
+            brandSelect.addEventListener('change', function() {
+                const selectedBrand = this.value;
+
+                if (!selectedBrand) {
+                    productSelect.disabled = true;
+                    productSelect.innerHTML = '<option value="">-- Chọn thương hiệu trước --</option>';
+                    productPreview.style.display = 'none';
+                    return;
+                }
+
+                loadingSpinner.classList.add('active');
+                productSelect.disabled = true;
+                productSelect.innerHTML = '<option value="">Đang tải...</option>';
+
+                fetch(`/posts/api/products-by-brand?brand=${encodeURIComponent(selectedBrand)}`)
+                    .then(response => response.json())
+                    .then(products => {
+                        loadingSpinner.classList.remove('active');
+
+                        if (products.length === 0) {
+                            productSelect.innerHTML = '<option value="">Không có sản phẩm nào</option>';
+                            productHelpText.innerHTML = '<i class="fas fa-exclamation-triangle text-warning"></i> Không tìm thấy sản phẩm';
+                            return;
+                        }
+
+                        productSelect.innerHTML = '<option value="">-- Chọn sản phẩm --</option>';
+                        products.forEach(product => {
+                            const option = document.createElement('option');
+                            option.value = product.productId;
+                            option.textContent = `${product.productName} - ${formatCurrency(product.productPrice)}`;
+                            option.dataset.image = product.productImage;
+                            option.dataset.name = product.productName;
+                            option.dataset.brand = product.productBrand;
+                            option.dataset.price = product.productPrice;
+
+                            if (product.productId === currentProductId) {
+                                option.selected = true;
+                            }
+
+                            productSelect.appendChild(option);
+                        });
+
+                        productSelect.disabled = false;
+                        productHelpText.innerHTML = `<i class="fas fa-check-circle text-success"></i> Tìm thấy ${products.length} sản phẩm`;
+
+                        if (currentProductId) {
+                            productSelect.dispatchEvent(new Event('change'));
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        loadingSpinner.classList.remove('active');
+                        productSelect.innerHTML = '<option value="">Lỗi khi tải sản phẩm</option>';
+                        productHelpText.innerHTML = '<i class="fas fa-times-circle text-danger"></i> Không thể tải danh sách sản phẩm';
+                    });
+            });
+
+            productSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+
+                if (!this.value) {
+                    productPreview.style.display = 'none';
+                    return;
+                }
+
+                document.getElementById('previewImage').src = selectedOption.dataset.image || 'https://via.placeholder.com/80';
+                document.getElementById('previewName').textContent = selectedOption.dataset.name;
+                document.getElementById('previewBrand').textContent = selectedOption.dataset.brand;
+                document.getElementById('previewPrice').textContent = formatCurrency(selectedOption.dataset.price);
+                productPreview.style.display = 'block';
+            });
+
+            if (currentProductId && brandSelect.value) {
+                brandSelect.dispatchEvent(new Event('change'));
+            }
+
+            function formatCurrency(value) {
+                return new Intl.NumberFormat('vi-VN', {
+                    style: 'currency',
+                    currency: 'VND'
+                }).format(value);
+            }
+
+            document.getElementById('postForm').addEventListener('submit', function(e) {
+                if (!productSelect.value) {
+                    e.preventDefault();
+                    alert('Vui lòng chọn sản phẩm để đánh giá');
+                    productSelect.focus();
+                }
+            });
+        });
+    </script>
+</div>
+</body>
+</html>

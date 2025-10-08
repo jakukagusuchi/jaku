@@ -1,0 +1,10 @@
+org\example\mytech\service\SanPhamService.class
+org\example\mytech\controller\PostController.class
+org\example\mytech\MyTechApplication.class
+org\example\mytech\controller\SanPhamController.class
+org\example\mytech\service\PostService.class
+org\example\mytech\model\SanPham.class
+org\example\mytech\model\Post.class
+org\example\mytech\repository\SanPhamRepository.class
+org\example\mytech\controller\HomeController.class
+org\example\mytech\repository\PostRepository.class

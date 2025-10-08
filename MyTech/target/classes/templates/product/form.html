@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html}">
+<head>
+    <title th:text="${sanPham.productId != null} ? 'Chỉnh sửa Sản phẩm' : 'Thêm Sản phẩm Mới'">Thêm Sản phẩm</title>
+    <style>
+        .price-controls .btn { min-width: 100px; }
+        .current-price-badge { font-size: 1.1em; padding: 8px 12px; }
+        .input-group-text { background-color: #f8f9fa; font-weight: 500; }
+        .is-invalid { border-color: #dc3545; }
+        .is-valid { border-color: #198754; }
+        .invalid-feedback { display: none; }
+    </style>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card shadow">
+                <div class="card-header" th:classappend="${sanPham.productId != null} ? 'bg-warning' : 'bg-success'">
+                    <h4 class="card-title text-white mb-0">
+                        <i class="fas" th:classappend="${sanPham.productId != null} ? 'fa-edit' : 'fa-plus'"></i>
+                        <span th:text="${sanPham.productId != null} ? 'Chỉnh sửa Sản phẩm' : 'Thêm Sản phẩm Mới'"></span>
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form th:action="@{/product/save}" th:object="${sanPham}" method="post" id="productForm" novalidate>
+                        <input th:if="${sanPham.productId}" type="hidden" th:field="*{productId}">
+
+                        <!-- Thông tin cơ bản -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="productName" class="form-label">Tên sản phẩm <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="productName" th:field="*{productName}"
+                                           required placeholder="Nhập tên sản phẩm" maxlength="255">
+                                    <div class="invalid-feedback" id="productNameError">Vui lòng nhập tên sản phẩm (tối đa 255 ký tự)</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="productBrand" class="form-label">Thương hiệu <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="productBrand" th:field="*{productBrand}"
+                                           required placeholder="Nhập thương hiệu" maxlength="100">
+                                    <div class="invalid-feedback" id="productBrandError">Vui lòng nhập thương hiệu (tối đa 100 ký tự)</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="productDescription" class="form-label">Mô tả sản phẩm</label>
+                            <textarea class="form-control" id="productDescription" th:field="*{productDescription}"
+                                      rows="3" placeholder="Mô tả chi tiết về sản phẩm" maxlength="1000"></textarea>
+                            <div class="form-text"><span id="descCharCount">0</span>/1000 ký tự</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="productImage" class="form-label">URL hình ảnh</label>
+                            <input type="url" class="form-control" id="productImage" th:field="*{productImage}"
+                                   placeholder="https://example.com/image.jpg" pattern="https?://.+" maxlength="500">
+                            <div class="invalid-feedback" id="productImageError">Vui lòng nhập URL hợp lệ (bắt đầu bằng http:// hoặc https://)</div>
+                            <div class="form-text">Nhập đường dẫn đến hình ảnh sản phẩm</div>
+                        </div>
+
+                        <!-- PHẦN GIÁ SẢN PHẨM -->
+                        <div class="mb-4 price-controls">
+                            <label class="form-label">Giá sản phẩm <span class="text-danger">*</span></label>
+
+                            <!-- Hiển thị giá trị hiện tại -->
+                            <div class="d-flex align-items-center mb-3 p-3 bg-light rounded">
+                                <span class="badge bg-primary current-price-badge me-3">
+                                    <i class="fas fa-tag me-1"></i>Giá hiện tại
+                                </span>
+                                <span id="currentPriceDisplay" class="fs-5 fw-bold text-success">0 VND</span>
+                            </div>
+
+                            <!-- Điều khiển tăng/giảm nhanh -->
+                            <div class="card mb-3">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0"><i class="fas fa-bolt me-1 text-warning"></i>Tăng/giảm nhanh</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="input-group">
+                                        <button type="button" class="btn btn-outline-danger d-flex align-items-center" onclick="adjustPrice(-1000)">
+                                            <i class="fas fa-minus-circle me-2"></i><span> - 1,000</span>
+                                        </button>
+                                        <input type="hidden" id="productPrice" th:field="*{productPrice}">
+                                        <input type="number" class="form-control text-center fs-5 fw-bold" id="priceDisplay" min="0" step="1000" value="0" onchange="updateRealPrice(this.value)" style="border-left: none; border-right: none;">
+                                        <button type="button" class="btn btn-outline-success d-flex align-items-center" onclick="adjustPrice(1000)">
+                                            <i class="fas fa-plus-circle me-2"></i><span> + 1,000</span>
+                                        </button>
+                                        <span class="input-group-text bg-white fw-bold">VND</span>
+                                    </div>
+                                    <div class="form-text text-center mt-2">Nhấn nút +/- để tăng/giảm nhanh 1,000 VND mỗi lần</div>
+                                </div>
+                            </div>
+
+                            <!-- Input cho giá trị tùy chỉnh -->
+                            <div class="card">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0"><i class="fas fa-edit me-1 text-info"></i>Nhập giá chính xác</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-keyboard me-1"></i>Giá tùy chỉnh</span>
+                                        <input type="number" class="form-control" id="customPrice" min="0" step="1" placeholder="Nhập giá chính xác..." onchange="setCustomPrice(this.value)">
+                                        <span class="input-group-text">VND</span>
+                                        <button type="button" class="btn btn-info" onclick="applyCustomPrice()"><i class="fas fa-check"></i> Áp dụng</button>
+                                    </div>
+                                    <div class="invalid-feedback" id="productPriceError">Vui lòng nhập giá sản phẩm hợp lệ (lớn hơn 0)</div>
+                                    <div class="form-text">Nhập bất kỳ giá trị nào (ví dụ: 1,299,000) và nhấn Áp dụng</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Preview Image -->
+                        <div th:if="${sanPham.productImage}" class="mb-3">
+                            <label class="form-label">Xem trước hình ảnh:</label>
+                            <div class="text-center">
+                                <img th:src="${sanPham.productImage}" th:alt="${sanPham.productName}" class="img-thumbnail" style="max-height: 200px;" onerror="this.style.display='none'">
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 justify-content-end pt-3 border-top">
+                            <a th:href="@{/product}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Quay lại</a>
+                            <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Lưu sản phẩm</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== VALIDATION & PRICE MANAGEMENT ==========
+        let currentPrice = 0;
+
+        function adjustPrice(change) {
+            currentPrice = Math.max(0, currentPrice + change);
+            updateDisplays();
+            validatePrice();
+            showToast(`Đã ${change > 0 ? 'tăng' : 'giảm'} giá ${Math.abs(change).toLocaleString('vi-VN')} VND`, 'success');
+        }
+
+        function setCustomPrice(price) {
+            const value = parseInt(price) || 0;
+            if (value >= 0) {
+                currentPrice = value;
+                updateDisplays();
+                validatePrice();
+                showToast(`Đã đặt giá thành ${value.toLocaleString('vi-VN')} VND`, 'info');
+            }
+        }
+
+        function applyCustomPrice() {
+            const customInput = document.getElementById('customPrice');
+            setCustomPrice(customInput.value);
+        }
+
+        function updateRealPrice(price) {
+            const value = parseInt(price) || 0;
+            if (value >= 0) {
+                currentPrice = value;
+                updateDisplays();
+                validatePrice();
+            }
+        }
+
+        function updateDisplays() {
+            document.getElementById('productPrice').value = currentPrice;
+            const roundedPrice = Math.floor(currentPrice / 1000) * 1000;
+            document.getElementById('priceDisplay').value = roundedPrice;
+            document.getElementById('customPrice').value = currentPrice;
+            document.getElementById('currentPriceDisplay').textContent = currentPrice.toLocaleString('vi-VN') + ' VND';
+            updatePriceColor();
+        }
+
+        function updatePriceColor() {
+            const displayElement = document.getElementById('currentPriceDisplay');
+            const colors = {
+                0: 'text-secondary',
+                1000000: 'text-success',
+                5000000: 'text-warning'
+            };
+            displayElement.className = 'fs-5 fw-bold ' +
+                (currentPrice === 0 ? 'text-secondary' :
+                    currentPrice < 1000000 ? 'text-success' :
+                        currentPrice < 5000000 ? 'text-warning' : 'text-danger');
+        }
+
+        // ========== FORM VALIDATION ==========
+        function validateForm() {
+            let isValid = true;
+
+            // Validate product name
+            const productName = document.getElementById('productName');
+            if (!productName.value.trim()) {
+                showError(productName, 'productNameError', 'Vui lòng nhập tên sản phẩm');
+                isValid = false;
+            } else if (productName.value.trim().length > 255) {
+                showError(productName, 'productNameError', 'Tên sản phẩm không được vượt quá 255 ký tự');
+                isValid = false;
+            } else {
+                showSuccess(productName);
+            }
+
+            // Validate product brand
+            const productBrand = document.getElementById('productBrand');
+            if (!productBrand.value.trim()) {
+                showError(productBrand, 'productBrandError', 'Vui lòng nhập thương hiệu');
+                isValid = false;
+            } else if (productBrand.value.trim().length > 100) {
+                showError(productBrand, 'productBrandError', 'Thương hiệu không được vượt quá 100 ký tự');
+                isValid = false;
+            } else {
+                showSuccess(productBrand);
+            }
+
+            // Validate price
+            if (!validatePrice()) {
+                isValid = false;
+            }
+
+            // Validate image URL format if provided
+            const productImage = document.getElementById('productImage');
+            if (productImage.value.trim() && !isValidUrl(productImage.value)) {
+                showError(productImage, 'productImageError', 'URL hình ảnh không hợp lệ');
+                isValid = false;
+            } else if (productImage.value.trim()) {
+                showSuccess(productImage);
+            } else {
+                clearValidation(productImage);
+            }
+
+            return isValid;
+        }
+
+        function validatePrice() {
+            const priceError = document.getElementById('productPriceError');
+            if (currentPrice <= 0) {
+                priceError.style.display = 'block';
+                document.getElementById('customPrice').classList.add('is-invalid');
+                return false;
+            } else {
+                priceError.style.display = 'none';
+                document.getElementById('customPrice').classList.remove('is-invalid');
+                return true;
+            }
+        }
+
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return string.startsWith('http://') || string.startsWith('https://');
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function showError(input, errorId, message) {
+            input.classList.add('is-invalid');
+            input.classList.remove('is-valid');
+            const errorElement = document.getElementById(errorId);
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+        }
+
+        function showSuccess(input) {
+            input.classList.remove('is-invalid');
+            input.classList.add('is-valid');
+        }
+
+        function clearValidation(input) {
+            input.classList.remove('is-invalid', 'is-valid');
+        }
+
+        // ========== CHARACTER COUNT ==========
+        function updateCharCount() {
+            const textarea = document.getElementById('productDescription');
+            const charCount = document.getElementById('descCharCount');
+            const count = textarea.value.length;
+            charCount.textContent = count;
+            charCount.className = count > 1000 ? 'text-danger' : 'text-muted';
+        }
+
+        // ========== TOAST & UTILITIES ==========
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-white bg-${type === 'error' ? 'danger' : type} border-0`;
+            toast.setAttribute('role', 'alert');
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body"><i class="fas fa-${getToastIcon(type)} me-2"></i>${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            const container = document.getElementById('toastContainer') || createToastContainer();
+            container.appendChild(toast);
+            const bsToast = new bootstrap.Toast(toast);
+            bsToast.show();
+            toast.addEventListener('hidden.bs.toast', () => toast.remove());
+        }
+
+        function getToastIcon(type) {
+            const icons = { success: 'check-circle', warning: 'exclamation-triangle', error: 'times-circle' };
+            return icons[type] || 'info-circle';
+        }
+
+        function createToastContainer() {
+            const container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container position-fixed top-0 end-0 p-3';
+            container.style.zIndex = '9999';
+            document.body.appendChild(container);
+            return container;
+        }
+
+        // ========== EVENT LISTENERS ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize price
+            const initialPrice = document.getElementById('productPrice').value;
+            if (initialPrice) {
+                currentPrice = parseInt(initialPrice) || 0;
+                updateDisplays();
+            }
+
+            // Character count
+            document.getElementById('productDescription').addEventListener('input', updateCharCount);
+            updateCharCount();
+
+            // Form submission
+            document.getElementById('productForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                if (validateForm()) {
+                    showToast('Đang lưu sản phẩm...', 'info');
+                    this.submit();
+                } else {
+                    showToast('Vui lòng kiểm tra lại thông tin', 'error');
+                    // Scroll to first error
+                    const firstError = document.querySelector('.is-invalid');
+                    if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+
+            // Real-time validation
+            document.getElementById('productName').addEventListener('blur', () => {
+                const input = document.getElementById('productName');
+                if (!input.value.trim()) {
+                    showError(input, 'productNameError', 'Vui lòng nhập tên sản phẩm');
+                } else if (input.value.trim().length > 255) {
+                    showError(input, 'productNameError', 'Tên sản phẩm quá dài');
+                } else {
+                    showSuccess(input);
+                }
+            });
+
+            document.getElementById('productBrand').addEventListener('blur', () => {
+                const input = document.getElementById('productBrand');
+                if (!input.value.trim()) {
+                    showError(input, 'productBrandError', 'Vui lòng nhập thương hiệu');
+                } else if (input.value.trim().length > 100) {
+                    showError(input, 'productBrandError', 'Thương hiệu quá dài');
+                } else {
+                    showSuccess(input);
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                const priceInput = document.getElementById('priceDisplay');
+                if (document.activeElement === priceInput) {
+                    if (e.key === 'ArrowUp') { e.preventDefault(); adjustPrice(1000); }
+                    else if (e.key === 'ArrowDown') { e.preventDefault(); adjustPrice(-1000); }
+                }
+            });
+        });
+    </script>
+</div>
+</body>
+</html>

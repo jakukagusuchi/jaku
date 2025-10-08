@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyTech Blog - Đánh giá sản phẩm công nghệ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .navbar-brand { font-weight: bold; }
+        .card { transition: transform 0.2s; }
+        .card:hover { transform: translateY(-5px); }
+        .product-image { height: 200px; object-fit: cover; }
+        .post-image { height: 250px; object-fit: cover; }
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 80px 0;
+            margin-bottom: 40px;
+        }
+
+        /* ==================== COMMENT SYSTEM STYLES ==================== */
+
+              /* Comment Section Container */
+          .comment-section {
+              background: #ffffff !important; /* 🎨 Nền trắng tinh */
+              border-radius: 15px;
+              padding: 35px;
+              margin-top: 50px;
+              box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08) !important; /* 🎨 Đổ bóng nhẹ, mềm mại */
+              border: 1px solid #f0f0f0; /* 🎨 Viền nhẹ để tách biệt */
+          }
+
+        /* Individual Comment Item */
+        .comment-item {
+            background: #fafafa !important; /* 🎨 Nền xám rất nhẹ */
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 18px;
+            border-left: 4px solid #4dabf7 !important; /* 🎨 Xanh sáng hơn */
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+            transition: all 0.3s ease;
+        }
+
+        .comment-item:hover {
+            box-shadow: 0 4px 20px rgba(77, 171, 247, 0.15) !important; /* 🎨 Đổ bóng xanh nhẹ khi hover */
+            transform: translateY(-2px);
+            background: #ffffff !important; /* 🎨 Chuyển nền trắng khi hover */
+        }
+
+        /* Nested Reply Styling */
+        .comment-reply {
+            margin-left: 45px;
+            border-left-color: #74c0fc !important; /* 🎨 Xanh nhạt hơn cho reply */
+            background: #f8f9fa !important; /* 🎨 Nền sáng hơn cho reply */
+        }
+
+        .comment-reply:hover {
+            border-left-color: #495057;
+        }
+
+        /* Depth-based styling for deep nesting */
+        .comment-wrapper .comment-wrapper .comment-reply {
+            margin-left: 35px;
+        }
+
+        .comment-wrapper .comment-wrapper .comment-wrapper .comment-reply {
+            margin-left: 25px;
+            border-left-width: 3px;
+        }
+
+        /* Comment Header */
+        .comment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .comment-author {
+            font-weight: 600;
+            color: #007bff;
+            font-size: 1.15em;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .comment-author::before {
+            content: "👤";
+            font-size: 0.9em;
+        }
+
+        .comment-date {
+            color: #868e96;
+            font-size: 0.88em;
+            font-weight: 500;
+        }
+
+        .comment-date::before {
+            content: "🕒 ";
+        }
+
+        /* Comment Content */
+        .comment-content {
+            color: #2c3e50;
+            line-height: 1.7;
+            margin-bottom: 14px;
+            font-size: 1.02em;
+            word-wrap: break-word;
+        }
+
+        /* Comment Actions */
+        .comment-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .comment-actions .btn {
+            font-size: 0.9em;
+            padding: 6px 14px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .comment-actions .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        /* Reply Form */
+        .reply-form {
+            display: none;
+            margin-top: 18px;
+            padding: 18px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #fff 100%);
+            border-radius: 8px;
+            border: 2px dashed #dee2e6;
+            animation: slideDown 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-15px);
+                max-height: 0;
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+                max-height: 500px;
+            }
+        }
+
+        .reply-form.active {
+            display: block;
+        }
+
+        .reply-form input,
+        .reply-form textarea {
+            border: 2px solid #e9ecef;
+            transition: all 0.2s;
+        }
+
+        .reply-form input:focus,
+        .reply-form textarea:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.2rem rgba(0,123,255,0.15);
+        }
+
+        /* Main Comment Form */
+        .comment-form {
+            background: #ffffff !important; /* 🎨 Nền trắng */
+            border-radius: 12px;
+            padding: 28px;
+            margin-bottom: 35px;
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.08) !important; /* 🎨 Đổ bóng đẹp */
+            border: 1px solid #f0f0f0;
+        }
+
+        .comment-form h5 {
+            color: #2c3e50;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #007bff;
+        }
+
+        .comment-form .form-control {
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 12px;
+            transition: all 0.2s;
+        }
+
+        .comment-form .form-control:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.25rem rgba(0,123,255,0.15);
+        }
+
+        .comment-form textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .comment-form .btn-primary {
+            padding: 12px 30px;
+            font-weight: 600;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .comment-form .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,123,255,0.3);
+        }
+
+        /* Nested Indicator */
+        .nested-indicator {
+            display: inline-block;
+            width: 24px;
+            height: 3px;
+            background: linear-gradient(90deg, #6c757d, transparent);
+            margin-right: 10px;
+            vertical-align: middle;
+            border-radius: 2px;
+        }
+
+        /* Empty State */
+        .comment-section .text-center {
+            padding: 60px 20px;
+        }
+
+        .comment-section .fa-comment-slash {
+            opacity: 0.3;
+            margin-bottom: 20px;
+        }
+
+        /* Character Counter */
+        .form-text {
+            font-size: 0.875em;
+            color: #6c757d;
+            font-weight: 500;
+        }
+
+        #charCount {
+            font-weight: 700;
+            color: #007bff;
+        }
+
+        #charCount.text-danger {
+            color: #dc3545 !important;
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        /* Badges */
+        .comment-header .badge {
+            font-size: 0.75em;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        /* Loading Animation */
+        @keyframes shimmer {
+            0% { background-position: -1000px 0; }
+            100% { background-position: 1000px 0; }
+        }
+
+        .loading-comment {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 1000px 100%;
+            animation: shimmer 2s infinite;
+            border-radius: 8px;
+            height: 100px;
+            margin-bottom: 15px;
+        }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 768px) {
+            .comment-section {
+                padding: 20px;
+                border-radius: 10px;
+            }
+
+            .comment-item {
+                padding: 16px;
+            }
+
+            .comment-reply {
+                margin-left: 25px;
+            }
+
+            .comment-wrapper .comment-wrapper .comment-reply {
+                margin-left: 20px;
+            }
+
+            .comment-wrapper .comment-wrapper .comment-wrapper .comment-reply {
+                margin-left: 15px;
+            }
+
+            .comment-form {
+                padding: 20px;
+            }
+
+            .comment-actions {
+                flex-direction: column;
+            }
+
+            .comment-actions .btn {
+                width: 100%;
+            }
+        }
+
+        /* Print Styles */
+        @media print {
+            .comment-actions,
+            .reply-form,
+            .comment-form {
+                display: none !important;
+            }
+
+            .comment-item {
+                page-break-inside: avoid;
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+        }
+
+        /* Accessibility Enhancements */
+        .comment-item:focus-within {
+            outline: 3px solid #007bff;
+            outline-offset: 2px;
+        }
+
+        .btn:focus {
+            outline: 2px solid #0056b3;
+            outline-offset: 2px;
+        }
+
+        /* Dark Mode Support (optional) */
+        @media (prefers-color-scheme: dark) {
+            .comment-section {
+                background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            }
+
+            .comment-item {
+                background: #1a1a1a;
+                color: #e0e0e0;
+            }
+
+            .comment-content {
+                color: #121111;
+            }
+
+            .comment-form {
+                background: #1a1a1a;
+                border-color: #444;
+            }
+
+            .form-control {
+                background: #faf8f8;
+                color: #121111;
+                border-color: #444;
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-laptop-code me-2"></i>MyTech Blog
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/}">Trang chủ</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/posts}">Bài viết</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/product}">Sản phẩm</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- Main Content -->
+<div class="container mt-4">
+    <div th:replace="~{::content}"></div>
+</div>
+
+<!-- Footer -->
+<footer class="bg-dark text-light mt-5 py-4">
+    <div class="container text-center">
+        <p>&copy; 2024 MyTech Blog. Đánh giá sản phẩm công nghệ chân thật nhất.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

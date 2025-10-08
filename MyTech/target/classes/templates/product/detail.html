@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html}">
+<head>
+    <title th:text="${sanPham.productName} + ' - Đánh giá chi tiết'">Chi tiết sản phẩm</title>
+    <style>
+        .product-detail-container { min-height: calc(100vh - 200px); }
+        .review-rating { color: #ffc107; }
+        .review-rating .fa-star { margin-right: 2px; }
+        .pros-cons-list { list-style: none; padding-left: 0; }
+        .pros-cons-list li { padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+        .pros-cons-list li:last-child { border-bottom: none; }
+        .pro-item { color: #28a745; }
+        .con-item { color: #dc3545; }
+        .expert-verdict { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 10px; }
+        .specs-table { font-size: 0.9em; }
+        .specs-table td { padding: 8px 12px; border-bottom: 1px solid #dee2e6; }
+        .related-review { transition: transform 0.2s ease; }
+        .related-review:hover { transform: translateY(-2px); }
+        .rating-breakdown .progress { height: 8px; }
+        .no-rating-placeholder { opacity: 0.5; }
+    </style>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="product-detail-container">
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a th:href="@{/}" class="text-decoration-none">Trang chủ</a></li>
+                <li class="breadcrumb-item"><a th:href="@{/product}" class="text-decoration-none">Sản phẩm</a></li>
+                <li class="breadcrumb-item active" th:text="${sanPham.productName}"></li>
+            </ol>
+        </nav>
+
+        <div class="row">
+            <!-- Main Content -->
+            <div class="col-lg-8">
+                <!-- Product Header -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-4 text-center">
+                                <img th:src="${sanPham.productImage}" th:alt="${sanPham.productName}"
+                                     class="img-fluid rounded"
+                                     style="max-height: 250px; object-fit: contain;"
+                                     onerror="this.src='https://via.placeholder.com/300x250?text=Product'">
+                            </div>
+                            <div class="col-md-8">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h1 th:text="${sanPham.productName}" class="h2 mb-0"></h1>
+                                    <span class="badge bg-info fs-6">
+                                        <i class="fas fa-tag me-1"></i>
+                                        <span th:text="${sanPham.productBrand}"></span>
+                                    </span>
+                                </div>
+
+                                <!-- ✅ DYNAMIC RATING từ Posts -->
+                                <div class="mb-3">
+                                    <div th:if="${averageRating != null && averageRating > 0}">
+                                        <div class="review-rating mb-2" style="font-size: 1.5em;">
+                                            <!-- ✅ Đơn giản hóa logic rating -->
+                                            <i class="fas fa-star" th:if="${averageRating >= 1}"></i>
+                                            <i class="far fa-star" th:if="${averageRating < 1}"></i>
+
+                                            <i class="fas fa-star" th:if="${averageRating >= 2}"></i>
+                                            <i class="fas fa-star-half-alt" th:if="${averageRating >= 1.25 && averageRating < 2}"></i>
+                                            <i class="far fa-star" th:if="${averageRating < 1.25}"></i>
+
+                                            <i class="fas fa-star" th:if="${averageRating >= 3}"></i>
+                                            <i class="fas fa-star-half-alt" th:if="${averageRating >= 2.25 && averageRating < 3}"></i>
+                                            <i class="far fa-star" th:if="${averageRating < 2.25}"></i>
+
+                                            <i class="fas fa-star" th:if="${averageRating >= 4}"></i>
+                                            <i class="fas fa-star-half-alt" th:if="${averageRating >= 3.25 && averageRating < 4}"></i>
+                                            <i class="far fa-star" th:if="${averageRating < 3.25}"></i>
+
+                                            <i class="fas fa-star" th:if="${averageRating >= 5}"></i>
+                                            <i class="fas fa-star-half-alt" th:if="${averageRating >= 4.25 && averageRating < 5}"></i>
+                                            <i class="far fa-star" th:if="${averageRating < 4.25}"></i>
+
+                                            <span class="text-dark ms-2 fs-6">
+                                                <strong th:text="${#numbers.formatDecimal(averageRating, 1, 1)}">0.0</strong>/5
+                                                (<span th:text="${reviewCount}">0</span> đánh giá)
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <!-- ✅ No Rating Yet -->
+                                    <div th:if="${averageRating == null || averageRating == 0}" class="no-rating-placeholder">
+                                        <div class="review-rating mb-2" style="font-size: 1.5em;">
+                                            <i class="far fa-star"></i>
+                                            <i class="far fa-star"></i>
+                                            <i class="far fa-star"></i>
+                                            <i class="far fa-star"></i>
+                                            <i class="far fa-star"></i>
+                                            <span class="text-muted ms-2 fs-6">Chưa có đánh giá</span>
+                                        </div>
+                                    </div>
+                                    <h3 class="text-primary mb-2" th:text="${#numbers.formatCurrency(sanPham.productPrice)}"></h3>
+                                </div>
+
+                                <!-- Pros/Cons -->
+                                <div class="row mb-3">
+                                    <div class="col-sm-6">
+                                        <h6 class="text-success">
+                                            <i class="fas fa-check-circle me-1"></i>Điểm mạnh
+                                        </h6>
+                                        <ul class="pros-cons-list">
+                                            <li class="pro-item">Hiệu năng ổn định</li>
+                                            <li class="pro-item">Thiết kế đẹp</li>
+                                            <li class="pro-item">Giá hợp lý</li>
+                                        </ul>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <h6 class="text-danger">
+                                            <i class="fas fa-times-circle me-1"></i>Điểm yếu
+                                        </h6>
+                                        <ul class="pros-cons-list">
+                                            <li class="con-item">Pin trung bình</li>
+                                            <li class="con-item">Nặng tay</li>
+                                            <li class="con-item">Ít phụ kiện</li>
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <!-- Action buttons -->
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <a th:href="@{/posts/create}" class="btn btn-primary">
+                                        <i class="fas fa-edit me-2"></i>Viết đánh giá
+                                    </a>
+                                    <a th:href="@{/product/edit/{id}(id=${sanPham.productId})}"
+                                       class="btn btn-outline-warning">
+                                        <i class="fas fa-edit me-2"></i>Chỉnh sửa
+                                    </a>
+                                    <a th:href="@{/product/delete/{id}(id=${sanPham.productId})}"
+                                       class="btn btn-outline-danger"
+                                       onclick="return confirmDelete()">
+                                        <i class="fas fa-trash me-2"></i>Xóa
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Description -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-light">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-info-circle me-2 text-info"></i>
+                            Thông tin sản phẩm
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <p th:text="${sanPham.productDescription}" class="lh-base"></p>
+
+                        <!-- Specs -->
+                        <h6 class="mt-4 mb-3">Thông số kỹ thuật:</h6>
+                        <div class="table-responsive">
+                            <table class="table specs-table">
+                                <tbody>
+                                <tr>
+                                    <td width="30%"><strong>Mã sản phẩm</strong></td>
+                                    <td th:text="${sanPham.productId}"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Thương hiệu</strong></td>
+                                    <td th:text="${sanPham.productBrand}"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Giá tham khảo</strong></td>
+                                    <td th:text="${#numbers.formatCurrency(sanPham.productPrice)}"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Số đánh giá</strong></td>
+                                    <td>
+                                        <span th:text="${reviewCount}">0</span> bài đánh giá
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Điểm trung bình</strong></td>
+                                    <td>
+                                        <span th:if="${averageRating != null && averageRating > 0}"
+                                              th:text="${#numbers.formatDecimal(averageRating, 1, 1)} + '/5'"></span>
+                                        <span th:if="${averageRating == null || averageRating == 0}"
+                                              class="text-muted">Chưa có đánh giá</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Expert Verdict -->
+                <div class="card shadow-sm mb-4" th:if="${averageRating != null && averageRating > 0}">
+                    <div class="card-body expert-verdict">
+                        <div class="row align-items-center">
+                            <div class="col-md-2 text-center">
+                                <i class="fas fa-award fa-3x text-warning"></i>
+                            </div>
+                            <div class="col-md-10">
+                                <h5 class="text-white mb-2">Đánh giá tổng quan</h5>
+                                <p class="text-white mb-0">
+                                    "[[${sanPham.productName}]] nhận được
+                                    <strong th:text="${#numbers.formatDecimal(averageRating, 1, 1)}">0.0</strong>/5 sao
+                                    từ <strong th:text="${reviewCount}">0</strong> đánh giá.
+                                    <span th:if="${averageRating >= 4.5}">Đây là sản phẩm xuất sắc, được đánh giá rất cao!</span>
+                                    <span th:if="${averageRating >= 3.5 && averageRating < 4.5}">Sản phẩm tốt, đáng cân nhắc!</span>
+                                    <span th:if="${averageRating < 3.5}">Sản phẩm ở mức trung bình.</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reviews List -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-newspaper me-2 text-primary"></i>
+                                Bài viết đánh giá
+                                <span th:if="${posts != null}" class="badge bg-primary ms-2" th:text="${#lists.size(posts)}"></span>
+                            </h5>
+                            <a th:href="@{/posts/create}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-plus me-1"></i>Viết đánh giá
+                            </a>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div th:if="${posts != null and not #lists.isEmpty(posts)}">
+                            <div th:each="post : ${posts}" class="mb-4 pb-3 border-bottom related-review">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <img th:src="${post.postImage}" th:alt="${post.postName}"
+                                             class="img-fluid rounded w-100"
+                                             style="height: 120px; object-fit: cover;"
+                                             onerror="this.src='https://via.placeholder.com/200x120?text=Review'">
+                                    </div>
+                                    <div class="col-md-9">
+                                        <a th:href="@{/posts/{id}(id=${post.postId})}"
+                                           th:text="${post.postName}"
+                                           class="h5 text-decoration-none text-dark d-block mb-2"></a>
+                                        <p class="text-muted mb-2" th:text="${#strings.abbreviate(post.postContent, 150)}"></p>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <span class="text-muted">
+                                                    <i class="fas fa-user me-1"></i>
+                                                    <span th:text="${post.postAuthor}"></span>
+                                                </span>
+                                                <span class="text-muted ms-3">
+                                                    <i class="fas fa-calendar me-1"></i>
+                                                    <span th:text="${#dates.format(post.postDate, 'dd/MM/yyyy')}"></span>
+                                                </span>
+                                            </div>
+                                            <!-- ✅ DYNAMIC Rating từ Post -->
+                                            <div class="review-rating">
+                                                <th:block th:if="${post.rating != null}">
+                                                    <th:block th:each="i : ${#numbers.sequence(1, 5)}">
+                                                        <i class="fas fa-star" th:if="${i <= post.rating}"></i>
+                                                        <i class="far fa-star" th:if="${i > post.rating}"></i>
+                                                    </th:block>
+                                                </th:block>
+                                                <span th:if="${post.rating == null}" class="text-muted">Chưa đánh giá</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div th:if="${posts == null or #lists.isEmpty(posts)}" class="text-center py-5">
+                            <i class="fas fa-edit fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Chưa có bài đánh giá nào</h5>
+                            <p class="text-muted mb-4">Hãy là người đầu tiên chia sẻ trải nghiệm về sản phẩm này</p>
+                            <a th:href="@{/posts/create}" class="btn btn-primary">
+                                <i class="fas fa-pen me-2"></i>Viết đánh giá đầu tiên
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-lg-4">
+                <!-- Quick Info -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-light">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-bolt me-2 text-warning"></i>Thông tin nhanh
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <small class="text-muted d-block">ĐÁNH GIÁ CHUNG</small>
+                            <div class="review-rating fs-5">
+                                <th:block th:if="${averageRating != null && averageRating > 0}">
+                                    <i class="fas fa-star" th:if="${averageRating >= 1}"></i>
+                                    <i class="far fa-star" th:if="${averageRating < 1}"></i>
+
+                                    <i class="fas fa-star" th:if="${averageRating >= 2}"></i>
+                                    <i class="fas fa-star-half-alt" th:if="${averageRating >= 1.25 && averageRating < 2}"></i>
+                                    <i class="far fa-star" th:if="${averageRating < 1.25}"></i>
+
+                                    <i class="fas fa-star" th:if="${averageRating >= 3}"></i>
+                                    <i class="fas fa-star-half-alt" th:if="${averageRating >= 2.25 && averageRating < 3}"></i>
+                                    <i class="far fa-star" th:if="${averageRating < 2.25}"></i>
+
+                                    <i class="fas fa-star" th:if="${averageRating >= 4}"></i>
+                                    <i class="fas fa-star-half-alt" th:if="${averageRating >= 3.25 && averageRating < 4}"></i>
+                                    <i class="far fa-star" th:if="${averageRating < 3.25}"></i>
+
+                                    <i class="fas fa-star" th:if="${averageRating >= 5}"></i>
+                                    <i class="fas fa-star-half-alt" th:if="${averageRating >= 4.25 && averageRating < 5}"></i>
+                                    <i class="far fa-star" th:if="${averageRating < 4.25}"></i>
+
+                                    <span class="text-dark ms-2" th:text="${#numbers.formatDecimal(averageRating, 1, 1)} + '/5'"></span>
+                                </th:block>
+                                <th:block th:if="${averageRating == null || averageRating == 0}">
+                                    <i class="far fa-star"></i>
+                                    <i class="far fa-star"></i>
+                                    <i class="far fa-star"></i>
+                                    <i class="far fa-star"></i>
+                                    <i class="far fa-star"></i>
+                                    <span class="text-muted ms-2">Chưa có đánh giá</span>
+                                </th:block>
+                            </div>
+                        </div>
+
+                        <!-- ✅ DYNAMIC Progress Bars từ Posts -->
+                        <div th:if="${averageRating != null && averageRating > 0}">
+                            <div class="mb-3">
+                                <small class="text-muted d-block">GIÁ TRỊ</small>
+                                <div class="progress mb-1" style="height: 8px;">
+                                    <div class="progress-bar bg-success" th:style="'width: ' + ${averageRating * 20} + '%'"></div>
+                                </div>
+                                <small th:text="${#numbers.formatDecimal(averageRating, 1, 1)} + '/5'">0/5</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <small class="text-muted d-block">HIỆU NĂNG</small>
+                                <div class="progress mb-1" style="height: 8px;">
+                                    <div class="progress-bar bg-info" th:style="'width: ' + ${averageRating * 20} + '%'"></div>
+                                </div>
+                                <small th:text="${#numbers.formatDecimal(averageRating, 1, 1)} + '/5'">0/5</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <small class="text-muted d-block">THIẾT KẾ</small>
+                                <div class="progress mb-1" style="height: 8px;">
+                                    <div class="progress-bar bg-warning" th:style="'width: ' + ${averageRating * 20} + '%'"></div>
+                                </div>
+                                <small th:text="${#numbers.formatDecimal(averageRating, 1, 1)} + '/5'">0/5</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rating Statistics -->
+                <div class="card shadow-sm" th:if="${averageRating != null && averageRating > 0}">
+                    <div class="card-header bg-light">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-chart-bar me-2 text-success"></i>Thống kê đánh giá
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center mb-3">
+                            <div class="display-6 text-primary" th:text="${#numbers.formatDecimal(averageRating, 1, 1)}">0.0</div>
+                            <div class="review-rating mb-2">
+                                <i class="fas fa-star" th:if="${averageRating >= 1}"></i>
+                                <i class="far fa-star" th:if="${averageRating < 1}"></i>
+
+                                <i class="fas fa-star" th:if="${averageRating >= 2}"></i>
+                                <i class="fas fa-star-half-alt" th:if="${averageRating >= 1.25 && averageRating < 2}"></i>
+                                <i class="far fa-star" th:if="${averageRating < 1.25}"></i>
+
+                                <i class="fas fa-star" th:if="${averageRating >= 3}"></i>
+                                <i class="fas fa-star-half-alt" th:if="${averageRating >= 2.25 && averageRating < 3}"></i>
+                                <i class="far fa-star" th:if="${averageRating < 2.25}"></i>
+
+                                <i class="fas fa-star" th:if="${averageRating >= 4}"></i>
+                                <i class="fas fa-star-half-alt" th:if="${averageRating >= 3.25 && averageRating < 4}"></i>
+                                <i class="far fa-star" th:if="${averageRating < 3.25}"></i>
+
+                                <i class="fas fa-star" th:if="${averageRating >= 5}"></i>
+                                <i class="fas fa-star-half-alt" th:if="${averageRating >= 4.25 && averageRating < 5}"></i>
+                                <i class="far fa-star" th:if="${averageRating < 4.25}"></i>
+                            </div>
+                            <small class="text-muted" th:text="${reviewCount} + ' đánh giá'">0 đánh giá</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function confirmDelete() {
+            return confirm('Bạn có chắc muốn xóa sản phẩm này? Tất cả bài viết liên quan cũng sẽ bị xóa.');
+        }
+    </script>
+</div>
+</body>
+</html>

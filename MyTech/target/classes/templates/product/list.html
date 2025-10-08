@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html}">
+<head>
+    <title>Quản lý Sản phẩm - MyTech Blog</title>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="fas fa-mobile-alt text-success"></i> Quản lý Sản phẩm</h1>
+        <a th:href="@{/product/create}" class="btn btn-success">
+            <i class="fas fa-plus"></i> Thêm sản phẩm mới
+        </a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-md-3">
+                    <h6 class="mb-0"><i class="fas fa-filter"></i> Lọc theo thương hiệu:</h6>
+                </div>
+                <div class="col-md-6">
+                    <select class="form-select" id="brandFilter" onchange="filterByBrand()">
+                        <option value="all" th:selected="${selectedBrand == 'all'}">Tất cả thương hiệu</option>
+                        <option th:each="brand : ${brands}"
+                                th:value="${brand}"
+                                th:text="${brand}"
+                                th:selected="${selectedBrand == brand}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3 text-end">
+                    <span class="badge bg-primary" th:text="${sanPhams.size() + ' sản phẩm'}"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products List -->
+    <div class="row">
+        <div th:each="sanPham : ${sanPhams}" class="col-md-6 col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm">
+                <img th:src="${sanPham.productImage}" th:alt="${sanPham.productName}"
+                     class="card-img-top product-image"
+                     onerror="this.src='https://via.placeholder.com/300x200?text=Ảnh+lỗi'">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title" th:text="${sanPham.productName}"></h5>
+                    <p class="card-text text-muted" th:text="${sanPham.productBrand}"></p>
+                    <p class="card-text flex-grow-1" th:text="${#strings.abbreviate(sanPham.productDescription, 100)}"></p>
+
+                    <div class="mt-auto">
+                        <h4 class="text-primary" th:text="${#numbers.formatCurrency(sanPham.productPrice)}"></h4>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="btn-group w-100">
+                        <a th:href="@{/product/{id}(id=${sanPham.productId})}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a th:href="@{/product/edit/{id}(id=${sanPham.productId})}" class="btn btn-outline-warning btn-sm">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <a th:href="@{/product/delete/{id}(id=${sanPham.productId})}"
+                           class="btn btn-outline-danger btn-sm"
+                           onclick="return confirm('Bạn có chắc muốn xóa sản phẩm này?')">
+                            <i class="fas fa-trash"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    <div th:if="${sanPhams.empty}" class="text-center py-5">
+        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+        <h3 class="text-muted" th:text="${selectedBrand != 'all'} ? 'Không có sản phẩm nào cho thương hiệu này' : 'Chưa có sản phẩm nào'"></h3>
+        <a th:href="@{/product/create}" class="btn btn-success mt-3">
+            <i class="fas fa-plus"></i> Thêm sản phẩm đầu tiên
+        </a>
+    </div>
+
+    <script>
+        function filterByBrand() {
+            const brand = document.getElementById('brandFilter').value;
+            if (brand === 'all') {
+                window.location.href = '/product';  <!-- ✅ ĐÚNG: Giữ nguyên /product -->
+            } else {
+                window.location.href = '/product?brand=' + encodeURIComponent(brand);  <!-- ✅ ĐÚNG: Giữ nguyên /product -->
+            }
+        }
+    </script>
+</div>
+</body>
+</html>

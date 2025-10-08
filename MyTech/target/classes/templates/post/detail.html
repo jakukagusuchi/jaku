@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: html}">
+<head>
+    <title th:text="${post.postName}">Chi tiết bài viết</title>
+    <style>
+        .comment-section { background: #f8f9fa; border-radius: 10px; padding: 30px; margin-top: 40px; }
+        .comment-item { background: white; border-radius: 8px; padding: 20px; margin-bottom: 15px; border-left: 3px solid #007bff; }
+        .comment-item:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .comment-reply { margin-left: 40px; border-left-color: #6c757d; }
+        .comment-reply .comment-reply { margin-left: 40px; }
+        .comment-header { display: flex; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #e9ecef; }
+        .comment-author { font-weight: 600; color: #007bff; }
+        .comment-date { color: #6c757d; font-size: 0.9em; }
+        .comment-content { margin-bottom: 10px; line-height: 1.6; }
+        .comment-actions { display: flex; gap: 10px; }
+        .reply-form { display: none; margin-top: 15px; padding: 15px; background: #f0f0f0; border-radius: 5px; }
+        .reply-form.active { display: block; }
+        .comment-form { background: white; border-radius: 8px; padding: 25px; margin-bottom: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+<div th:fragment="content">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Trang chủ</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/posts}">Bài viết</a></li>
+            <li class="breadcrumb-item active" th:text="${post.postName}"></li>
+        </ol>
+    </nav>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <i class="fas fa-check-circle me-2"></i><span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <article>
+                <header class="mb-4">
+                    <h1 th:text="${post.postName}"></h1>
+
+                    <!-- ✅ RATING DISPLAY -->
+                    <div class="mb-3">
+                        <div class="review-rating" style="color: #ffc107; font-size: 1.3em;">
+                            <th:block th:each="i : ${#numbers.sequence(1, 5)}">
+                                <i class="fas fa-star" th:if="${post.rating != null && i <= post.rating}"></i>
+                                <i class="far fa-star" th:if="${post.rating == null || i > post.rating}"></i>
+                            </th:block>
+                            <span class="text-dark ms-2" style="font-size: 0.8em;" th:text="${post.rating != null ? post.rating + '/5' : 'Chưa đánh giá'}"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 text-muted mb-3">
+                        <span><i class="fas fa-user"></i> <span th:text="${post.postAuthor}"></span></span>
+                        <span><i class="fas fa-calendar"></i> <span th:text="${#dates.format(post.postDate, 'dd/MM/yyyy')}"></span></span>
+                        <span><i class="fas fa-comments"></i> <span th:text="${totalComments}"></span> bình luận</span>
+                    </div>
+                </header>
+
+                <div th:if="${post.postImage}" class="mb-4">
+                    <img th:src="${post.postImage}" th:alt="${post.postName}" class="img-fluid rounded">
+                </div>
+
+                <div class="post-content mb-5">
+                    <p th:text="${post.postContent}" class="fs-5"></p>
+                </div>
+            </article>
+        </div>
+
+        <!-- Sidebar - Bao gồm sản phẩm VÀ comments -->
+        <div class="col-md-4">
+            <div th:if="${post.sanPham}" class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0"><i class="fas fa-box"></i> Sản phẩm</h6>
+                </div>
+                <div class="card-body">
+                    <img th:src="${post.sanPham.productImage}" class="img-fluid mb-3 rounded" onerror="this.src='https://via.placeholder.com/300'">
+                    <h6 th:text="${post.sanPham.productName}"></h6>
+                    <h5 class="text-primary" th:text="${#numbers.formatCurrency(post.sanPham.productPrice)}"></h5>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-body d-grid gap-2">
+                    <a th:href="@{/posts/edit/{id}(id=${post.postId})}" class="btn btn-warning">Chỉnh sửa</a>
+                    <a th:href="@{/posts/delete/{id}(id=${post.postId})}" class="btn btn-danger" onclick="return confirm('Xóa?')">Xóa</a>
+                    <a th:href="@{/posts}" class="btn btn-secondary">Danh sách</a>
+                </div>
+            </div>
+
+            <!-- COMMENT SECTION - Moved to Sidebar -->
+            <div class="comment-section" id="comment-section">
+                <h3 class="mb-4"><i class="fas fa-comments text-primary"></i> Bình luận (<span th:text="${totalComments}">0</span>)</h3>
+
+                <!-- Main Form -->
+                <div class="comment-form">
+                    <h5 class="mb-3"><i class="fas fa-pen"></i> Để lại bình luận</h5>
+                    <form th:action="@{/posts/{id}/comments(id=${post.postId})}" method="post">
+                        <div class="mb-3">
+                            <input type="text" class="form-control" name="author" required placeholder="Tên của bạn" maxlength="100">
+                        </div>
+                        <div class="mb-3">
+                            <textarea class="form-control" name="content" rows="4" required placeholder="Nội dung..." maxlength="1000"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Gửi</button>
+                    </form>
+                </div>
+
+                <!-- Comments List -->
+                <div th:if="${comments != null and not #lists.isEmpty(comments)}">
+                    <div th:each="c : ${comments}">
+                        <!-- Root Comment -->
+                        <div class="comment-item">
+                            <div class="comment-header">
+                                <span class="comment-author" th:text="${c.author}"></span>
+                                <span class="comment-date" th:text="${#dates.format(c.createdDate, 'dd/MM/yyyy HH:mm')}"></span>
+                            </div>
+                            <div class="comment-content" th:text="${c.content}"></div>
+                            <div class="comment-actions">
+                                <button class="btn btn-sm btn-outline-primary" th:attr="data-id=${c.commentId}" onclick="toggleReply(this.getAttribute('data-id'))">
+                                    <i class="fas fa-reply"></i> Trả lời
+                                </button>
+                                <a th:href="@{/posts/{pid}/comments/{cid}/delete(pid=${post.postId},cid=${c.commentId})}"
+                                   class="btn btn-sm btn-outline-danger" onclick="return confirm('Xóa?')">
+                                    <i class="fas fa-trash"></i> Xóa
+                                </a>
+                            </div>
+                            <div class="reply-form" th:id="'form-' + ${c.commentId}">
+                                <form th:action="@{/posts/{id}/comments(id=${post.postId})}" method="post">
+                                    <input type="hidden" name="parentCommentId" th:value="${c.commentId}">
+                                    <input type="text" class="form-control form-control-sm mb-2" name="author" required placeholder="Tên" maxlength="100">
+                                    <textarea class="form-control form-control-sm mb-2" name="content" rows="2" required placeholder="Trả lời..." maxlength="1000"></textarea>
+                                    <button type="submit" class="btn btn-sm btn-primary">Gửi</button>
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleReply(this.parentElement.querySelector('input[type=hidden]').value)">Hủy</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Level 1 Replies -->
+                        <div th:if="${c.replies != null and not #lists.isEmpty(c.replies)}">
+                            <div th:each="r1 : ${c.replies}">
+                                <div class="comment-item comment-reply">
+                                    <div class="comment-header">
+                                        <div>
+                                            <span class="comment-author" th:text="${r1.author}"></span>
+                                            <span class="badge bg-secondary ms-2">Trả lời</span>
+                                        </div>
+                                        <span class="comment-date" th:text="${#dates.format(r1.createdDate, 'dd/MM/yyyy HH:mm')}"></span>
+                                    </div>
+                                    <div class="comment-content" th:text="${r1.content}"></div>
+                                    <div class="comment-actions">
+                                        <button class="btn btn-sm btn-outline-primary" th:attr="data-id=${r1.commentId}" onclick="toggleReply(this.getAttribute('data-id'))">
+                                            <i class="fas fa-reply"></i> Trả lời
+                                        </button>
+                                        <a th:href="@{/posts/{pid}/comments/{cid}/delete(pid=${post.postId},cid=${r1.commentId})}"
+                                           class="btn btn-sm btn-outline-danger" onclick="return confirm('Xóa?')">
+                                            <i class="fas fa-trash"></i> Xóa
+                                        </a>
+                                    </div>
+                                    <div class="reply-form" th:id="'form-' + ${r1.commentId}">
+                                        <form th:action="@{/posts/{id}/comments(id=${post.postId})}" method="post">
+                                            <input type="hidden" name="parentCommentId" th:value="${r1.commentId}">
+                                            <input type="text" class="form-control form-control-sm mb-2" name="author" required placeholder="Tên">
+                                            <textarea class="form-control form-control-sm mb-2" name="content" rows="2" required placeholder="Trả lời..."></textarea>
+                                            <button type="submit" class="btn btn-sm btn-primary">Gửi</button>
+                                            <button type="button" class="btn btn-sm btn-secondary" onclick="toggleReply(this.parentElement.querySelector('input[type=hidden]').value)">Hủy</button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- Level 2 Replies -->
+                                <div th:if="${r1.replies != null and not #lists.isEmpty(r1.replies)}">
+                                    <div th:each="r2 : ${r1.replies}">
+                                        <div class="comment-item comment-reply">
+                                            <div class="comment-header">
+                                                <div>
+                                                    <span class="comment-author" th:text="${r2.author}"></span>
+                                                    <span class="badge bg-secondary ms-2">Trả lời</span>
+                                                </div>
+                                                <span class="comment-date" th:text="${#dates.format(r2.createdDate, 'dd/MM/yyyy HH:mm')}"></span>
+                                            </div>
+                                            <div class="comment-content" th:text="${r2.content}"></div>
+                                            <div class="comment-actions">
+                                                <button class="btn btn-sm btn-outline-primary" th:attr="data-id=${r2.commentId}" onclick="toggleReply(this.getAttribute('data-id'))">
+                                                    <i class="fas fa-reply"></i> Trả lời
+                                                </button>
+                                                <a th:href="@{/posts/{pid}/comments/{cid}/delete(pid=${post.postId},cid=${r2.commentId})}"
+                                                   class="btn btn-sm btn-outline-danger" onclick="return confirm('Xóa?')">
+                                                    <i class="fas fa-trash"></i> Xóa
+                                                </a>
+                                            </div>
+                                            <div class="reply-form" th:id="'form-' + ${r2.commentId}">
+                                                <form th:action="@{/posts/{id}/comments(id=${post.postId})}" method="post">
+                                                    <input type="hidden" name="parentCommentId" th:value="${r2.commentId}">
+                                                    <input type="text" class="form-control form-control-sm mb-2" name="author" required placeholder="Tên">
+                                                    <textarea class="form-control form-control-sm mb-2" name="content" rows="2" required placeholder="Trả lời..."></textarea>
+                                                    <button type="submit" class="btn btn-sm btn-primary">Gửi</button>
+                                                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleReply(this.parentElement.querySelector('input[type=hidden]').value)">Hủy</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${comments == null or #lists.isEmpty(comments)}" class="text-center py-5">
+                    <i class="fas fa-comment-slash fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">Chưa có bình luận</h5>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar - Bao gồm sản phẩm VÀ comments -->
+        <div class="col-md-4">
+            <div th:if="${post.sanPham}" class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0"><i class="fas fa-box"></i> Sản phẩm</h6>
+                </div>
+                <div class="card-body">
+                    <img th:src="${post.sanPham.productImage}" class="img-fluid mb-3 rounded" onerror="this.src='https://via.placeholder.com/300'">
+                    <h6 th:text="${post.sanPham.productName}"></h6>
+                    <h5 class="text-primary" th:text="${#numbers.formatCurrency(post.sanPham.productPrice)}"></h5>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-body d-grid gap-2">
+                    <a th:href="@{/posts/edit/{id}(id=${post.postId})}" class="btn btn-warning">Chỉnh sửa</a>
+                    <a th:href="@{/posts/delete/{id}(id=${post.postId})}" class="btn btn-danger" onclick="return confirm('Xóa?')">Xóa</a>
+                    <a th:href="@{/posts}" class="btn btn-secondary">Danh sách</a>
+                </div>
+            </div>
+
+            <!-- COMMENT SECTION - Moved to Sidebar -->
+            <div class="comment-section" id="comment-section">
+                <h5 class="mb-3"><i class="fas fa-comments text-primary"></i> Bình luận (<span th:text="${totalComments}">0</span>)</h5>
+                function toggleReply(id) {
+                const form = document.getElementById('form-' + id);
+                document.querySelectorAll('.reply-form').forEach(f => f.classList.remove('active'));
+                form.classList.toggle('active');
+                if (form.classList.contains('active')) form.querySelector('input[name="author"]').focus();
+                }
+                </script>
+            </div>
+</body>
+</html>
